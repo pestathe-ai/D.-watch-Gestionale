@@ -533,24 +533,23 @@ class StatsPage extends StatelessWidget {
           else
             _PlatformTable(rows: plats),
           const SizedBox(height: 28),
-          Text('Risultato', style: heading),
+          Text('Cassa', style: heading),
           const SizedBox(height: 2),
           _ledger('Ricavi', eur(p.ricavi)),
-          _ledger('Costo dei pezzi venduti', '\u2212${eur(p.costoVenduti)}'),
-          if (p.speseLegate > 0) _ledger('Spese collegate ai pezzi', '\u2212${eur(p.speseLegate)}'),
-          if (p.speseGenerali > 0) _ledger('Altre spese', '\u2212${eur(p.speseGenerali)}'),
+          _ledger('Acquisti · ${p.acquisti} ${p.acquisti == 1 ? 'pezzo' : 'pezzi'}', '\u2212${eur(p.costoAcquisti)}'),
+          _ledger('Spese', '\u2212${eur(p.spese)}'),
           Divider(height: 1, color: t.border),
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(
               children: [
-                const Expanded(child: Text('Netto', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                const Expanded(child: Text('Netto di cassa', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
                 Text(
-                  eur(p.netto),
+                  eur(p.nettoCassa),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: p.netto >= 0 ? t.green : t.red,
+                    color: p.nettoCassa >= 0 ? t.green : t.red,
                     fontFeatures: kTabular,
                   ),
                 ),
@@ -559,7 +558,7 @@ class StatsPage extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'Il costo è quello dei pezzi venduti da questo profilo, anche se li ha comprati un altro profilo.',
+            'Guadagno = prezzo di vendita meno acquisto e spese collegate al pezzo.',
             style: TextStyle(fontSize: 12.5, color: t.muted, height: 1.35),
           ),
         ],
