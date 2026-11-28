@@ -501,7 +501,7 @@ class _RecoveryFormState extends State<RecoveryForm> {
   }
 
   void _save() {
-    final amount = parseNum(_amount.text);
+    final amount = parseNum(_amount.text) ?? 0;
     if (amount <= 0) {
       toast(context, 'Inserisci un importo maggiore di zero.');
       return;
