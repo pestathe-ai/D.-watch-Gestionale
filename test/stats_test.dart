@@ -92,7 +92,9 @@ void main() {
     expect(e.costoAcquisti, 20);
     expect(e.spese, 0);
     expect(e.guadagno, 96);
-    expect(e.nettoCassa, 130);
+    expect(e.speseGenerali, 0);
+    expect(e.netto, 96);
+    expect(e.costoVenduti + e.speseLegate, 54);
   });
 
   test('la spesa collegata entra nel guadagno del pezzo quando lo vendi', () {

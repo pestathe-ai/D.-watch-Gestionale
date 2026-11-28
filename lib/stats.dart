@@ -190,16 +190,30 @@ class ProfileStats {
   int acquisti = 0;
   double costoAcquisti = 0;
   double spese = 0;
-  double get nettoCassa => ricavi - costoAcquisti - spese;
+
+  /// Costo di acquisto dei pezzi che questo profilo ha venduto (chiunque li abbia comprati).
+  double costoVenduti = 0;
+
+  /// Spese collegate ai pezzi venduti da questo profilo.
+  double speseLegate = 0;
+
+  /// Spese generali di questo profilo nell'anno.
+  double speseGenerali = 0;
+
+  /// Risultato del profilo: guadagno sui suoi pezzi venduti meno le sue spese generali.
+  double get netto => guadagno - speseGenerali;
 }
 
 ProfileStats computeProfile(Db db, String profileId, int? year) {
   final p = ProfileStats();
+  final byId = _byId(db);
   for (final w in db.watches) {
     if (w.isSold && w.sellerProfileId == profileId && _inYear(w.saleDate, year)) {
       p.vendite++;
       p.ricavi += w.salePrice ?? 0;
       p.guadagno += watchProfit(db, w);
+      p.costoVenduti += w.purchasePrice;
+      p.speseLegate += linkedExpenses(db, w.id);
     }
     if (!w.isCollection && w.buyerProfileId == profileId && _inYear(w.purchaseDate, year)) {
       p.acquisti++;
@@ -207,7 +221,10 @@ ProfileStats computeProfile(Db db, String profileId, int? year) {
     }
   }
   for (final e in db.expenses) {
-    if (e.profileId == profileId && _inYear(e.date, year)) p.spese += e.amount;
+    if (e.profileId == profileId && _inYear(e.date, year)) {
+      p.spese += e.amount;
+      if (!isLinkedExpense(e, byId)) p.speseGenerali += e.amount;
+    }
   }
   return p;
 }
