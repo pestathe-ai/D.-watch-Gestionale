@@ -17,6 +17,19 @@ const oldBackup = '''
 ''';
 
 void main() {
+  test('fondi da recuperare: round trip, unione e nessun effetto sui calcoli', () {
+    final db = Db.fromJson(jsonDecode(oldBackup) as Map<String, dynamic>);
+    expect(db.recoveries, isEmpty);
+    db.recoveries.add(Recovery(id: 'r1', desc: 'Rimborso', amount: 40, profileId: 'E', date: '2026-11-01'));
+    final copy = Db.fromJson(jsonDecode(jsonEncode(db.toJson())) as Map<String, dynamic>);
+    expect(copy.recoveries.single.amount, 40);
+    expect(copy.recoveries.single.recovered, false);
+    final other = Db();
+    final r = other.merge(copy);
+    expect(r.recoveries, 1);
+    expect(other.merge(copy).recoveries, 0);
+  });
+
   test('legge il backup della versione web', () {
     final db = Db.fromJson(jsonDecode(oldBackup) as Map<String, dynamic>);
     expect(db.watches.length, 2);

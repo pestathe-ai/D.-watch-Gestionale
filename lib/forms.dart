@@ -468,6 +468,76 @@ class _WatchPickerSheetState extends State<WatchPickerSheet> {
 
 const List<String> kOrderStatuses = ['In transito', 'Consegnato', 'Problema'];
 
+class RecoveryForm extends StatefulWidget {
+  final Recovery? edit;
+  final String? presetProfile;
+  const RecoveryForm({super.key, this.edit, this.presetProfile});
+
+  @override
+  State<RecoveryForm> createState() => _RecoveryFormState();
+}
+
+class _RecoveryFormState extends State<RecoveryForm> {
+  late final TextEditingController _desc;
+  late final TextEditingController _amount;
+  String? _profile;
+  late String _date;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.edit;
+    _desc = TextEditingController(text: r?.desc ?? '');
+    _amount = TextEditingController(text: r == null ? '' : r.amount.toString().replaceAll('.', ','));
+    _profile = r?.profileId ?? widget.presetProfile;
+    _date = r?.date ?? todayIso();
+  }
+
+  @override
+  void dispose() {
+    _desc.dispose();
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final amount = parseNum(_amount.text);
+    if (amount <= 0) {
+      toast(context, 'Inserisci un importo maggiore di zero.');
+      return;
+    }
+    final desc = _desc.text.trim();
+    app.mutate(() {
+      final r = widget.edit;
+      if (r != null) {
+        r.desc = desc;
+        r.amount = amount;
+        r.profileId = _profile;
+        r.date = _date;
+      } else {
+        app.db.recoveries.add(Recovery(id: newId(), desc: desc, amount: amount, profileId: _profile, date: _date));
+      }
+    });
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SheetTitle(widget.edit == null ? 'Nuovo fondo da recuperare' : 'Modifica fondo'),
+        textInput(_amount, 'Importo (€)', number: true),
+        textInput(_desc, 'Nota (facoltativa)'),
+        ProfileDropdown(label: 'Account', value: _profile, onChanged: (v) => setState(() => _profile = v)),
+        DateField(label: 'Data', value: _date, onChanged: (v) => setState(() => _date = v)),
+        const SizedBox(height: 4),
+        SaveRow(onSave: _save),
+      ],
+    );
+  }
+}
+
 class OrderForm extends StatefulWidget {
   final Order? edit;
   const OrderForm({super.key, this.edit});

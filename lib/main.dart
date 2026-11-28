@@ -160,9 +160,12 @@ class _HomeState extends State<Home> {
                 Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ProfiliPage()));
               } else if (v == 'backup') {
                 openSheet(context, const BackupSheet());
+              } else if (v == 'fondi') {
+                Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const FondiPage()));
               }
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'fondi', child: Text('Fondi da recuperare')),
               PopupMenuItem(value: 'ordini', child: Text('Ordini in arrivo')),
               PopupMenuItem(value: 'profili', child: Text('Profili')),
               PopupMenuItem(value: 'backup', child: Text('Backup e dati')),

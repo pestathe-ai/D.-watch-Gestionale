@@ -48,7 +48,8 @@ class AppState extends ChangeNotifier {
         !(data.containsKey('watches') ||
             data.containsKey('profiles') ||
             data.containsKey('expenses') ||
-            data.containsKey('orders'))) {
+            data.containsKey('orders') ||
+            data.containsKey('recoveries'))) {
       throw const FormatException('Il file non sembra un backup di Orologi Gestionale.');
     }
     final incoming = Db.fromJson(data);

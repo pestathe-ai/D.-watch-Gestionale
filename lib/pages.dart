@@ -1060,6 +1060,180 @@ class OrdiniPage extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------- FONDI
+
+/// Fondi da recuperare: elenco a parte, non entra in nessun calcolo di compravendita.
+class FondiPage extends StatefulWidget {
+  const FondiPage({super.key});
+
+  @override
+  State<FondiPage> createState() => _FondiPageState();
+}
+
+class _FondiPageState extends State<FondiPage> {
+  String? _filter; // null = tutti gli account
+
+  Widget _check(BuildContext context, Recovery r) {
+    final t = context.tk;
+    return InkWell(
+      customBorder: const CircleBorder(),
+      onTap: () => app.mutate(() {
+        r.recovered = !r.recovered;
+        r.recoveredDate = r.recovered ? todayIso() : null;
+      }),
+      child: Tooltip(
+        message: r.recovered ? 'Segna da recuperare' : 'Segna recuperato',
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: r.recovered ? t.green : Colors.transparent,
+            border: Border.all(color: r.recovered ? t.green : t.border, width: 2),
+          ),
+          child: Icon(Icons.check_rounded, size: 22, color: r.recovered ? Colors.white : t.border),
+        ),
+      ),
+    );
+  }
+
+  String _title(Recovery r) => r.desc.isNotEmpty ? r.desc : app.db.profileName(r.profileId);
+
+  String _subtitle(Recovery r) {
+    final who = r.desc.isNotEmpty ? '${app.db.profileName(r.profileId)} · ' : '';
+    if (r.recovered) return '${who}Recuperato il ${fmtDate(r.recoveredDate ?? r.date)}';
+    return '$who${fmtDate(r.date)}';
+  }
+
+  Widget _card(BuildContext context, Recovery r) {
+    final t = context.tk;
+    return Opacity(
+      opacity: r.recovered ? 0.6 : 1,
+      child: ItemCard(
+        leading: _check(context, r),
+        title: _title(r),
+        subtitle: _subtitle(r),
+        trailing: Text(
+          eur(r.amount),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 16,
+            fontFeatures: kTabular,
+            color: r.recovered ? t.muted : t.ink,
+            decoration: r.recovered ? TextDecoration.lineThrough : null,
+          ),
+        ),
+        onTap: () => openSheet(context, RecoveryForm(edit: r)),
+        menu: moreMenu(
+          context,
+          onSelected: (v) async {
+            if (v == 'edit') {
+              openSheet(context, RecoveryForm(edit: r));
+            } else if (v == 'del') {
+              if (await confirmDialog(context, 'Eliminare questa voce da ${eur(r.amount)}?')) {
+                app.mutate(() => app.db.recoveries.removeWhere((x) => x.id == r.id));
+              }
+            }
+          },
+          items: const [('edit', 'Modifica'), ('del', 'Elimina')],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final db = app.db;
+        final t = context.tk;
+        final all = db.recoveries;
+        // Se l'account filtrato non esiste più, torna a "tutti".
+        final filter = (_filter != null && db.profiles.any((p) => p.id == _filter)) ? _filter : null;
+        final list = all.where((r) => filter == null || r.profileId == filter).toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+        final open = list.where((r) => !r.recovered).toList();
+        final done = list.where((r) => r.recovered).toList()
+          ..sort((a, b) => (b.recoveredDate ?? '').compareTo(a.recoveredDate ?? ''));
+        final openSum = open.fold<double>(0, (s, r) => s + r.amount);
+        final doneSum = done.fold<double>(0, (s, r) => s + r.amount);
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Fondi da recuperare')),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => openSheet(context, RecoveryForm(presetProfile: filter)),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Fondo'),
+          ),
+          body: all.isEmpty
+              ? const EmptyState(Icons.savings_outlined, 'Nessun fondo da recuperare.\nAggiungi una cifra con il pulsante in basso.')
+              : ListView(
+                  padding: const EdgeInsets.only(top: 4),
+                  children: [
+                    HeroCard(
+                      label: filter == null ? 'Ancora da recuperare' : 'Da recuperare · ${db.profileName(filter)}',
+                      value: eur(openSum),
+                      stats: [
+                        ('Voci aperte', '${open.length}'),
+                        ('Già recuperati', eur(doneSum)),
+                      ],
+                    ),
+                    if (db.profiles.isNotEmpty)
+                      SizedBox(
+                        height: 48,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: const Text('Tutti'),
+                                selected: filter == null,
+                                onSelected: (_) => setState(() => _filter = null),
+                              ),
+                            ),
+                            for (final p in db.profiles)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(p.name),
+                                  selected: filter == p.id,
+                                  onSelected: (_) => setState(() => _filter = p.id),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    if (open.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+                        child: Text('Da recuperare', style: TextStyle(fontWeight: FontWeight.w700, color: t.ink)),
+                      ),
+                      for (final r in open) _card(context, r),
+                    ],
+                    if (done.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 2),
+                        child: Text('Recuperati', style: TextStyle(fontWeight: FontWeight.w700, color: t.muted)),
+                      ),
+                      for (final r in done) _card(context, r),
+                    ],
+                    if (list.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Text('Nessuna voce per questo account.', textAlign: TextAlign.center, style: TextStyle(color: t.muted)),
+                      ),
+                    const SizedBox(height: 96),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
 // ---------------------------------------------------------------- PROFILI
 
 class ProfiliPage extends StatelessWidget {
@@ -1152,7 +1326,7 @@ class BackupSheet extends StatelessWidget {
         toast(context, 'Nessun dato nuovo: erano già tutti presenti.');
       } else {
         Navigator.pop(context);
-        toast(context, 'Importati: ${r.watches} orologi, ${r.expenses} spese, ${r.profiles} profili, ${r.orders} ordini.');
+        toast(context, 'Importati: ${r.watches} orologi, ${r.expenses} spese, ${r.profiles} profili, ${r.orders} ordini, ${r.recoveries} fondi.');
       }
     } on FormatException catch (e) {
       if (context.mounted) toast(context, 'File non valido: ${e.message}');
@@ -1170,7 +1344,7 @@ class BackupSheet extends StatelessWidget {
         const SheetTitle('Backup e dati'),
         Text(
           'Nel telefono ci sono ${db.watches.length} orologi, ${db.expenses.length} spese, '
-          '${db.orders.length} ordini e ${db.profiles.length} profili. '
+          '${db.orders.length} ordini, ${db.recoveries.length} fondi da recuperare e ${db.profiles.length} profili. '
           'I dati restano solo su questo dispositivo: esporta un backup ogni tanto.',
         ),
         const SizedBox(height: 16),

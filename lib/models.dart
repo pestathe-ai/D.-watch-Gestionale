@@ -208,9 +208,50 @@ class Order {
       };
 }
 
+/// Fondo da recuperare: una cifra a sé, fuori da acquisti, vendite e cassa.
+class Recovery {
+  final String id;
+  String desc;
+  double amount;
+  String? profileId;
+  String date;
+  bool recovered;
+  String? recoveredDate;
+
+  Recovery({
+    required this.id,
+    required this.desc,
+    required this.amount,
+    this.profileId,
+    required this.date,
+    this.recovered = false,
+    this.recoveredDate,
+  });
+
+  factory Recovery.fromJson(Map<String, dynamic> j) => Recovery(
+        id: j['id'].toString(),
+        desc: (j['desc'] ?? '').toString(),
+        amount: (j['amount'] as num?)?.toDouble() ?? double.tryParse('${j['amount']}') ?? 0,
+        profileId: (j['profileId'] == null || j['profileId'].toString().isEmpty) ? null : j['profileId'].toString(),
+        date: (j['date'] ?? '').toString(),
+        recovered: j['recovered'] == true,
+        recoveredDate: j['recoveredDate']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'desc': desc,
+        'amount': amount,
+        'profileId': profileId,
+        'date': date,
+        'recovered': recovered,
+        'recoveredDate': recoveredDate,
+      };
+}
+
 class ImportResult {
-  int watches = 0, expenses = 0, profiles = 0, orders = 0;
-  int get total => watches + expenses + profiles + orders;
+  int watches = 0, expenses = 0, profiles = 0, orders = 0, recoveries = 0;
+  int get total => watches + expenses + profiles + orders + recoveries;
 }
 
 /// Tutti i dati dell'app. Il formato JSON è identico al backup della
@@ -220,16 +261,19 @@ class Db {
   final List<Profile> profiles;
   final List<Expense> expenses;
   final List<Order> orders;
+  final List<Recovery> recoveries;
 
   Db({
     List<Watch>? watches,
     List<Profile>? profiles,
     List<Expense>? expenses,
     List<Order>? orders,
+    List<Recovery>? recoveries,
   })  : watches = watches ?? [],
         profiles = profiles ?? [],
         expenses = expenses ?? [],
-        orders = orders ?? [];
+        orders = orders ?? [],
+        recoveries = recoveries ?? [];
 
   factory Db.fromJson(Map<String, dynamic> j) {
     List<T> list<T>(String k, T Function(Map<String, dynamic>) f) {
@@ -243,6 +287,7 @@ class Db {
       profiles: list('profiles', Profile.fromJson),
       expenses: list('expenses', Expense.fromJson),
       orders: list('orders', Order.fromJson),
+      recoveries: list('recoveries', Recovery.fromJson),
     );
   }
 
@@ -251,6 +296,7 @@ class Db {
         'profiles': profiles.map((e) => e.toJson()).toList(),
         'expenses': expenses.map((e) => e.toJson()).toList(),
         'orders': orders.map((e) => e.toJson()).toList(),
+        'recoveries': recoveries.map((e) => e.toJson()).toList(),
       };
 
   String profileName(String? id) {
@@ -280,6 +326,7 @@ class Db {
     r.watches = add<Watch>(watches, other.watches, (e) => e.id);
     r.expenses = add<Expense>(expenses, other.expenses, (e) => e.id);
     r.orders = add<Order>(orders, other.orders, (e) => e.id);
+    r.recoveries = add<Recovery>(recoveries, other.recoveries, (e) => e.id);
     return r;
   }
 }
