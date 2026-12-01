@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'forms.dart';
 import 'format.dart';
 import 'models.dart';
+import 'photos.dart';
 import 'stats.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -69,6 +70,8 @@ class _AcquistiPageState extends State<AcquistiPage> {
       case 'del':
         if (await confirmDialog(context, 'Eliminare "${w.name}"?')) {
           app.mutate(() => app.db.watches.removeWhere((x) => x.id == w.id));
+          await app.photos.remove(w.id);
+          app.refresh();
         }
         break;
     }
@@ -108,7 +111,7 @@ class _AcquistiPageState extends State<AcquistiPage> {
         if (shown.isEmpty) const EmptyState(Icons.shopping_bag_outlined, 'Nessun acquisto in giacenza.\nTocca "Acquisto" per aggiungerne uno.'),
         for (final w in shown)
           ItemCard(
-            leading: Avatar(w.buyerProfileId),
+            leading: WatchThumb(watch: w, fallback: Avatar(w.buyerProfileId)),
             title: w.name,
             subtitle: '${w.purchasePlatform} · ${fmtDateShort(w.purchaseDate)}${_expNote(w)}',
             trailing: PriceColumn(eur(w.purchasePrice)),
@@ -157,6 +160,8 @@ class VenditePage extends StatelessWidget {
       case 'del':
         if (await confirmDialog(context, 'Eliminare "${w.name}" e la sua vendita?')) {
           app.mutate(() => app.db.watches.removeWhere((x) => x.id == w.id));
+          await app.photos.remove(w.id);
+          app.refresh();
         }
         break;
     }
@@ -186,7 +191,7 @@ class VenditePage extends StatelessWidget {
         if (sold.isEmpty) const EmptyState(Icons.sell_outlined, 'Nessuna vendita in questo periodo.'),
         for (final w in sold)
           ItemCard(
-            leading: Avatar(w.sellerProfileId),
+            leading: WatchThumb(watch: w, fallback: Avatar(w.sellerProfileId)),
             title: w.name,
             subtitle:
                 '${w.salePlatform ?? 'Non specificato'} · ${fmtDateShort(w.saleDate)} · costo ${eur(w.purchasePrice)}${linkedExpenses(db, w.id) > 0 ? ' + ${eur(linkedExpenses(db, w.id))} spese' : ''}',
@@ -232,6 +237,8 @@ class CollezionePage extends StatelessWidget {
       case 'del':
         if (await confirmDialog(context, 'Eliminare "${w.name}" dalla collezione?')) {
           app.mutate(() => app.db.watches.removeWhere((x) => x.id == w.id));
+          await app.photos.remove(w.id);
+          app.refresh();
         }
         break;
     }
@@ -331,7 +338,7 @@ class _YearGroupState extends State<_YearGroup> {
         if (_open)
           for (final w in list)
             ItemCard(
-              leading: const IconBadge(Icons.watch_rounded),
+              leading: WatchThumb(watch: w, fallback: const IconBadge(Icons.watch_rounded)),
               title: w.name,
               subtitle:
                   'Costo ${eur(w.purchasePrice)} · dal ${fmtDateShort(w.collectionDate ?? w.purchaseDate)}${w.notes != null ? '\n${w.notes}' : ''}',
@@ -1364,6 +1371,54 @@ class BackupSheet extends StatelessWidget {
           "L'importazione aggiunge i dati del file senza cancellare quelli già presenti. "
           'Funziona anche con i backup della versione web.',
           style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
+        ),
+        const SizedBox(height: 24),
+        ListenableBuilder(
+          listenable: app,
+          builder: (context, _) {
+            final ph = app.photos;
+            final soldIds = app.db.watches.where((w) => w.isSold).map((w) => w.id).toList();
+            final soldWithPhoto = soldIds.where(ph.has).length;
+            final hint = Theme.of(context).hintColor;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Foto dei pezzi', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text(
+                  '${ph.count} foto · ${fmtBytes(ph.bytes)} nel telefono. '
+                  'Quelle dei pezzi venduti da più di un anno si cancellano da sole.',
+                  style: TextStyle(fontSize: 13, color: hint),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: soldWithPhoto == 0
+                      ? null
+                      : () async {
+                          if (await confirmDialog(context, 'Eliminare le foto di $soldWithPhoto pezzi venduti? Gli orologi restano.')) {
+                            await ph.removeMany(soldIds);
+                            app.refresh();
+                          }
+                        },
+                  icon: const Icon(Icons.cleaning_services_outlined),
+                  label: Text('Svuota foto dei venduti ($soldWithPhoto)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: ph.count == 0
+                      ? null
+                      : () async {
+                          if (await confirmDialog(context, 'Eliminare tutte le ${ph.count} foto? Gli orologi restano.')) {
+                            await ph.removeMany(app.db.watches.map((w) => w.id));
+                            app.refresh();
+                          }
+                        },
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: const Text('Svuota tutte le foto'),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );

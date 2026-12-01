@@ -15,6 +15,7 @@ dependencies:
   share_plus: ^13.3.1
   file_picker: ^13.3.3
   cross_file: any
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

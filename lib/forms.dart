@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'format.dart';
 import 'models.dart';
@@ -26,11 +29,15 @@ class _WatchFormState extends State<WatchForm> {
   late String _collDate;
   late String _platform;
   String? _buyer;
+  late final String _id;
+  String? _newPhoto; // foto scelta, ancora da salvare
+  bool _dropPhoto = false;
 
   @override
   void initState() {
     super.initState();
     final w = widget.edit;
+    _id = w?.id ?? newId();
     _name = TextEditingController(text: w?.name ?? '');
     _price = TextEditingController(text: w == null ? '' : '${w.purchasePrice}');
     _estimated = TextEditingController(text: w?.estimatedValue == null ? '' : '${w!.estimatedValue}');
@@ -63,6 +70,11 @@ class _WatchFormState extends State<WatchForm> {
     }
     final est = parseNum(_estimated.text);
     final notes = _notes.text.trim();
+    if (_newPhoto != null) {
+      app.photos.save(_id, _newPhoto!).then((_) => app.refresh());
+    } else if (_dropPhoto) {
+      app.photos.remove(_id).then((_) => app.refresh());
+    }
     app.mutate(() {
       final w = widget.edit;
       if (w != null) {
@@ -78,7 +90,7 @@ class _WatchFormState extends State<WatchForm> {
         }
       } else {
         app.db.watches.add(Watch(
-          id: newId(),
+          id: _id,
           name: name,
           purchasePlatform: _platform,
           purchasePrice: price,
@@ -94,6 +106,73 @@ class _WatchFormState extends State<WatchForm> {
     Navigator.pop(context);
   }
 
+  Future<void> _pick(ImageSource source) async {
+    try {
+      // Il selettore riduce la foto a 640 px e la comprime: circa 50 KB.
+      final x = await ImagePicker().pickImage(source: source, maxWidth: 640, maxHeight: 640, imageQuality: 70);
+      if (x == null) return;
+      setState(() {
+        _newPhoto = x.path;
+        _dropPhoto = false;
+      });
+    } catch (_) {
+      if (mounted) toast(context, 'Non riesco ad aprire la foto.');
+    }
+  }
+
+  Widget _photoRow(BuildContext context) {
+    final t = context.tk;
+    final saved = app.photos.fileFor(_id);
+    final File? shown = _newPhoto != null ? File(_newPhoto!) : (_dropPhoto ? null : saved);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: t.field,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: t.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: shown == null
+                ? Icon(Icons.photo_camera_outlined, color: t.muted)
+                : Image.file(shown, fit: BoxFit.cover, cacheWidth: 216, errorBuilder: (_, __, ___) => Icon(Icons.broken_image_outlined, color: t.muted)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _pick(ImageSource.camera),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                  label: const Text('Scatta'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _pick(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text('Galleria'),
+                ),
+                if (shown != null)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _newPhoto = null;
+                      _dropPhoto = true;
+                    }),
+                    child: const Text('Rimuovi'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isNew = widget.edit == null;
@@ -104,6 +183,7 @@ class _WatchFormState extends State<WatchForm> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SheetTitle(title),
+        _photoRow(context),
         textInput(_name, 'Orologio / descrizione'),
         textInput(_price, 'Costo di acquisto (€)', number: true),
         PlatformDropdown(label: 'Acquistato su', value: _platform, onChanged: (v) => setState(() => _platform = v)),

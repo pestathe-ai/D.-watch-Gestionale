@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'photos.dart';
 
 /// Stato dell'app: dati + anno selezionato. Salva da solo a ogni modifica.
 class AppState extends ChangeNotifier {
   static const _key = 'd_watch_db_v1';
 
   Db db = Db();
+  final PhotoStore photos = PhotoStore();
 
   /// Anno mostrato nelle schermate. Null = tutti gli anni.
   int? year = DateTime.now().year;
@@ -26,8 +28,13 @@ class AppState extends ChangeNotifier {
         db = Db();
       }
     }
+    await photos.init();
+    await photos.cleanup(db);
     notifyListeners();
   }
+
+  /// Ridisegna le schermate (dopo aver cambiato le foto).
+  void refresh() => notifyListeners();
 
   /// Applica una modifica ai dati, la salva e aggiorna le schermate.
   void mutate(void Function() change) {
