@@ -231,3 +231,63 @@ List<int> availableYears(Db db) {
   final l = ys.toList()..sort((a, b) => b.compareTo(a));
   return l;
 }
+
+// ------------------------------------------------------------ cronologia
+
+enum MoveKind { acquisto, vendita, spesa }
+
+/// Un movimento della cronologia: serve solo a leggere, non entra in nessun calcolo.
+class Movement {
+  final MoveKind kind;
+  final String date;
+  final String title;
+  final String detail;
+
+  /// Negativo = uscita, positivo = entrata.
+  final double amount;
+  const Movement(this.kind, this.date, this.title, this.detail, this.amount);
+}
+
+/// Tutti i movimenti (acquisti, vendite, spese), dal più recente. [year] null = tutti gli anni.
+List<Movement> buildMovements(Db db, int? year) {
+  final byId = _byId(db);
+  final out = <Movement>[];
+  for (final w in db.watches) {
+    if (_inYear(w.purchaseDate, year)) {
+      out.add(Movement(
+        MoveKind.acquisto,
+        w.purchaseDate,
+        w.name,
+        'Acquisto · ${w.purchasePlatform} · ${db.profileName(w.buyerProfileId)}${w.isCollection ? ' · collezione' : ''}',
+        -w.purchasePrice,
+      ));
+    }
+    if (w.isSold && _inYear(w.saleDate, year)) {
+      out.add(Movement(
+        MoveKind.vendita,
+        w.saleDate ?? '',
+        w.name,
+        'Vendita · ${w.salePlatform ?? 'Non specificato'} · ${db.profileName(w.sellerProfileId)}',
+        w.salePrice ?? 0,
+      ));
+    }
+  }
+  for (final e in db.expenses) {
+    if (!_inYear(e.date, year)) continue;
+    final linked = isLinkedExpense(e, byId) ? ' · ${byId[e.watchId]!.name}' : '';
+    out.add(Movement(
+      MoveKind.spesa,
+      e.date,
+      e.desc.isEmpty ? 'Spesa' : e.desc,
+      'Spesa · ${db.profileName(e.profileId)}$linked',
+      -e.amount,
+    ));
+  }
+  // Prima la data più recente; a parità di giorno l'ordine di inserimento si mantiene.
+  final indexed = out.asMap().entries.toList()
+    ..sort((a, b) {
+      final c = b.value.date.compareTo(a.value.date);
+      return c != 0 ? c : a.key.compareTo(b.key);
+    });
+  return [for (final e in indexed) e.value];
+}

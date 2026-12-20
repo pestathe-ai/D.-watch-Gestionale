@@ -95,6 +95,21 @@ void main() {
     expect(e.nettoCassa, 130);
   });
 
+  test('cronologia: tutti i movimenti, solo lettura', () {
+    final db = sample();
+    final all = buildMovements(db, null);
+    // 4 acquisti + 2 vendite + 4 spese
+    expect(all.length, 10);
+    expect(all.first.date, '2026-04-01'); // acquisto della collezione
+    expect(all.where((m) => m.kind == MoveKind.vendita).fold<double>(0, (s, m) => s + m.amount), 150);
+    expect(all.where((m) => m.kind == MoveKind.acquisto).fold<double>(0, (s, m) => s + m.amount), -290);
+    expect(all.where((m) => m.kind == MoveKind.spesa).fold<double>(0, (s, m) => s + m.amount), -26);
+    final y26 = buildMovements(db, 2026);
+    expect(y26.every((m) => m.date.startsWith('2026')), true);
+    // nessun effetto sui calcoli
+    expect(computeYear(db, 2026).speseCassa, 17);
+  });
+
   test('la spesa collegata entra nel guadagno del pezzo quando lo vendi', () {
     final db = sample();
     final w3 = db.watches.firstWhere((w) => w.id == 'w3');

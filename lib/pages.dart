@@ -1222,6 +1222,115 @@ class OrdiniPage extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------- CRONOLOGIA
+
+/// Tutti i movimenti in ordine di data. Solo lettura: non modifica e non conta niente.
+class CronologiaPage extends StatefulWidget {
+  const CronologiaPage({super.key});
+
+  @override
+  State<CronologiaPage> createState() => _CronologiaPageState();
+}
+
+class _CronologiaPageState extends State<CronologiaPage> {
+  MoveKind? _kind; // null = tutti
+
+  static const _labels = {
+    MoveKind.acquisto: 'Acquisti',
+    MoveKind.vendita: 'Vendite',
+    MoveKind.spesa: 'Spese',
+  };
+
+  static IconData _icon(MoveKind k) => switch (k) {
+        MoveKind.acquisto => Icons.shopping_bag_outlined,
+        MoveKind.vendita => Icons.sell_outlined,
+        MoveKind.spesa => Icons.receipt_long_outlined,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final t = context.tk;
+        final all = buildMovements(app.db, app.year);
+        final list = all.where((m) => _kind == null || m.kind == _kind).toList();
+        // Righe: intestazione di giornata + movimenti.
+        final rows = <Object>[];
+        String? last;
+        for (final m in list) {
+          if (m.date != last) {
+            rows.add(m.date);
+            last = m.date;
+          }
+          rows.add(m);
+        }
+        return Scaffold(
+          appBar: AppBar(title: Text('Cronologia · ${yearLabel()}')),
+          body: Column(
+            children: [
+              SizedBox(
+                height: 52,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: const Text('Tutti'),
+                        selected: _kind == null,
+                        onSelected: (_) => setState(() => _kind = null),
+                      ),
+                    ),
+                    for (final k in MoveKind.values)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(_labels[k]!),
+                          selected: _kind == k,
+                          onSelected: (_) => setState(() => _kind = k),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: rows.isEmpty
+                    ? const EmptyState(Icons.history_rounded, 'Nessun movimento in questo periodo.')
+                    : ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 32),
+                        itemCount: rows.length,
+                        itemBuilder: (context, i) {
+                          final r = rows[i];
+                          if (r is String) return SectionLabel(r.isEmpty ? 'Senza data' : fmtDate(r));
+                          final m = r as Movement;
+                          final inflow = m.amount > 0;
+                          return ItemCard(
+                            leading: IconBadge(_icon(m.kind)),
+                            title: m.title,
+                            subtitle: m.detail,
+                            trailing: Text(
+                              inflow ? '+${eur(m.amount)}' : eur(m.amount),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: kTabular,
+                                color: inflow ? t.green : t.ink,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 // ---------------------------------------------------------------- FONDI
 
 /// Fondi da recuperare: elenco a parte, non entra in nessun calcolo di compravendita.
