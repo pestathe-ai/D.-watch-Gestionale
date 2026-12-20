@@ -114,7 +114,7 @@ class _HomeState extends State<Home> {
               children: [
                 Text(
                   'D. WATCH',
-                  style: TextStyle(color: t.red, fontSize: 11, letterSpacing: 1.6, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: t.red, fontSize: 12.5, letterSpacing: 1.2, fontWeight: FontWeight.w800),
                 ),
                 Text(
                   _titles[_i],

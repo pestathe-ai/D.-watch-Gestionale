@@ -117,7 +117,10 @@ class WatchThumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = app.photos.fileFor(watch.id);
     if (f == null) return fallback;
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: 'Foto di ${watch.name}',
+      child: GestureDetector(
       onTap: () => showDialog<void>(
         context: context,
         builder: (_) => Dialog(
@@ -149,6 +152,7 @@ class WatchThumb extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

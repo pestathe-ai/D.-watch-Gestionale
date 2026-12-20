@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'models.dart';
@@ -50,7 +52,8 @@ Future<T?> openSheet<T>(BuildContext context, Widget child) {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        // Tastiera aperta oppure barra di navigazione del telefono: il contenuto non ci finisce sotto.
+        bottom: math.max(MediaQuery.of(ctx).viewInsets.bottom, MediaQuery.of(ctx).viewPadding.bottom) + 20,
       ),
       child: SingleChildScrollView(child: child),
     ),
@@ -259,8 +262,8 @@ class HeroCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label.toUpperCase(),
-            style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 11, letterSpacing: 1.3, fontWeight: FontWeight.w700),
+            label,
+            style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           FittedBox(
@@ -319,8 +322,8 @@ class SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
         child: Text(
-          text.toUpperCase(),
-          style: TextStyle(color: context.tk.muted, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700),
+          text,
+          style: TextStyle(color: context.tk.muted, fontSize: 13, fontWeight: FontWeight.w700),
         ),
       );
 }
@@ -344,7 +347,7 @@ class Pill extends StatelessWidget {
         text,
         style: TextStyle(
           color: positive ? t.green : t.red,
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           fontFeatures: kTabular,
         ),
@@ -504,7 +507,7 @@ PopupMenuButton<String> moreMenu(
 }) {
   return PopupMenuButton<String>(
     tooltip: 'Azioni',
-    icon: Icon(Icons.more_vert_rounded, color: context.tk.muted, size: 20),
+    icon: Icon(Icons.more_vert_rounded, color: context.tk.muted, size: 22),
     onSelected: onSelected,
     itemBuilder: (_) => [for (final i in items) PopupMenuItem<String>(value: i.$1, child: Text(i.$2))],
   );
@@ -530,8 +533,8 @@ class KpiTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label.toUpperCase(),
-            style: TextStyle(color: t.muted, fontSize: 10.5, letterSpacing: 1.2, fontWeight: FontWeight.w700),
+            label,
+            style: TextStyle(color: t.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           FittedBox(
@@ -607,7 +610,7 @@ class DomSignature extends StatelessWidget {
         child: Center(
           child: Text(
             "un'app Dom Studio",
-            style: TextStyle(fontSize: 11, letterSpacing: 0.8, color: context.tk.muted),
+            style: TextStyle(fontSize: 12, color: context.tk.muted),
           ),
         ),
       );

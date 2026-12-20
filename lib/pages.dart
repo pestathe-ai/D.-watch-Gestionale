@@ -42,18 +42,19 @@ Widget _expChip(BuildContext context, Watch w) {
   return InkWell(
     borderRadius: BorderRadius.circular(8),
     onTap: () => openSheet(context, WatchExpensesSheet(watchId: w.id)),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(0, 7, 8, 3),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.receipt_long_outlined, size: 15, color: t.red),
+          Icon(Icons.receipt_long_outlined, size: 16, color: t.red),
           const SizedBox(width: 5),
           Text(
             '${list.length} ${list.length == 1 ? 'spesa' : 'spese'} · ${eur(sum)}',
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: t.red, fontFeatures: kTabular),
           ),
-          Icon(Icons.chevron_right_rounded, size: 16, color: t.red),
+          Icon(Icons.chevron_right_rounded, size: 18, color: t.red),
+          const SizedBox(width: 8),
         ],
       ),
     ),
@@ -1244,15 +1245,21 @@ class _FondiPageState extends State<FondiPage> {
       }),
       child: Tooltip(
         message: r.recovered ? 'Segna da recuperare' : 'Segna recuperato',
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: r.recovered ? t.green : Colors.transparent,
-            border: Border.all(color: r.recovered ? t.green : t.border, width: 2),
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: r.recovered ? t.green : Colors.transparent,
+                border: Border.all(color: r.recovered ? t.green : t.muted, width: 2),
+              ),
+              child: Icon(Icons.check_rounded, size: 20, color: r.recovered ? Colors.white : t.muted),
+            ),
           ),
-          child: Icon(Icons.check_rounded, size: 22, color: r.recovered ? Colors.white : t.border),
         ),
       ),
     );

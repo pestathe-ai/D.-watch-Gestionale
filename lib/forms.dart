@@ -148,17 +148,20 @@ class _WatchFormState extends State<WatchForm> {
               runSpacing: 4,
               children: [
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: () => _pick(ImageSource.camera),
                   icon: const Icon(Icons.photo_camera_outlined, size: 18),
                   label: const Text('Scatta'),
                 ),
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: () => _pick(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined, size: 18),
                   label: const Text('Galleria'),
                 ),
                 if (shown != null)
                   TextButton(
+                    style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
                     onPressed: () => setState(() {
                       _newPhoto = null;
                       _dropPhoto = true;
