@@ -19,11 +19,6 @@ import 'widgets.dart';
 
 String yearLabel() => app.year == null ? 'Tutti gli anni' : '${app.year}';
 
-String _expNote(Watch w) {
-  final le = linkedExpenses(app.db, w.id);
-  return le > 0 ? ' · +${eur(le)} spese' : '';
-}
-
 /// Guadagno di un pezzo venduto, in euro e in percentuale sul costo totale.
 String _profitText(Db db, Watch w) {
   final profit = watchProfit(db, w);
@@ -35,6 +30,160 @@ String _profitText(Db db, Watch w) {
 String _signed(num v, {bool money = false}) {
   final s = money ? eur(v.toDouble()) : '${v.toInt()}';
   return v >= 0 ? '+$s' : s;
+}
+
+
+/// Tasto con le spese collegate a un pezzo: si tocca per vederle e modificarle.
+Widget _expChip(BuildContext context, Watch w) {
+  final list = expensesOf(app.db, w.id);
+  if (list.isEmpty) return const SizedBox.shrink();
+  final t = context.tk;
+  final sum = list.fold<double>(0, (s, e) => s + e.amount);
+  return InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: () => openSheet(context, WatchExpensesSheet(watchId: w.id)),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(0, 7, 8, 3),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.receipt_long_outlined, size: 15, color: t.red),
+          const SizedBox(width: 5),
+          Text(
+            '${list.length} ${list.length == 1 ? 'spesa' : 'spese'} · ${eur(sum)}',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: t.red, fontFeatures: kTabular),
+          ),
+          Icon(Icons.chevron_right_rounded, size: 16, color: t.red),
+        ],
+      ),
+    ),
+  );
+}
+
+List<(String, String)> _expMenuItems(Watch w) {
+  final n = expensesOf(app.db, w.id).length;
+  return [
+    if (n > 0) ('exps', 'Vedi spese ($n)'),
+    ('exp', 'Aggiungi spesa'),
+  ];
+}
+
+/// Elimina un pezzo insieme alle spese collegate (altrimenti diventerebbero spese generali).
+Future<void> _deleteWatch(BuildContext context, Watch w, String message) async {
+  final ex = expensesOf(app.db, w.id);
+  final sum = ex.fold<double>(0, (s, e) => s + e.amount);
+  final extra = ex.isEmpty ? '' : '\n\nVerranno eliminate anche le ${ex.length} ${ex.length == 1 ? 'spesa collegata' : 'spese collegate'} (${eur(sum)}).';
+  if (!await confirmDialog(context, '$message$extra')) return;
+  app.mutate(() {
+    app.db.watches.removeWhere((x) => x.id == w.id);
+    app.db.expenses.removeWhere((e) => e.watchId == w.id);
+  });
+  await app.photos.remove(w.id);
+  app.refresh();
+}
+
+/// Tutte le spese di un pezzo: si vedono, si modificano, si eliminano e se ne aggiungono.
+class WatchExpensesSheet extends StatelessWidget {
+  final String watchId;
+  const WatchExpensesSheet({super.key, required this.watchId});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final db = app.db;
+        final t = context.tk;
+        final idx = db.watches.indexWhere((w) => w.id == watchId);
+        if (idx < 0) return const SizedBox.shrink();
+        final w = db.watches[idx];
+        final list = expensesOf(db, w.id)..sort((a, b) => b.date.compareTo(a.date));
+        final sum = list.fold<double>(0, (s, e) => s + e.amount);
+        Widget row(String a, String b, {bool bold = false, Color? color}) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Expanded(child: Text(a, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w400))),
+                  Text(
+                    b,
+                    style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: color, fontFeatures: kTabular),
+                  ),
+                ],
+              ),
+            );
+        final status = w.isSold
+            ? 'Contate nel guadagno della vendita del ${fmtDate(w.saleDate)}.'
+            : "Non sono spese generali: contano nel guadagno quando vendi l'orologio.";
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetTitle(w.name),
+            row('Costo di acquisto', eur(w.purchasePrice)),
+            row('Spese collegate', list.isEmpty ? eur(0) : '+${eur(sum)}'),
+            Divider(height: 1, color: t.border),
+            row('Costo totale', eur(w.purchasePrice + sum), bold: true),
+            if (w.isSold) ...[
+              row('Venduto a', eur(w.salePrice ?? 0)),
+              row('Guadagno', _signed(watchProfit(db, w), money: true),
+                  bold: true, color: watchProfit(db, w) >= 0 ? t.green : t.red),
+            ],
+            const SizedBox(height: 14),
+            Text('Spese', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.ink)),
+            const SizedBox(height: 2),
+            Text(status, style: TextStyle(fontSize: 12.5, color: t.muted, height: 1.35)),
+            const SizedBox(height: 6),
+            if (list.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text('Nessuna spesa collegata a questo pezzo.', style: TextStyle(color: t.muted)),
+              ),
+            for (final e in list)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => openSheet(context, ExpenseForm(edit: e)),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 2, top: 4, bottom: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(e.desc.isEmpty ? 'Spesa' : e.desc, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Text('${db.profileName(e.profileId)} · ${fmtDateShort(e.date)}',
+                                style: TextStyle(fontSize: 12.5, color: t.muted)),
+                          ],
+                        ),
+                      ),
+                      Text(eur(e.amount), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: kTabular)),
+                      moreMenu(
+                        context,
+                        onSelected: (v) async {
+                          if (v == 'edit') {
+                            openSheet(context, ExpenseForm(edit: e));
+                          } else if (v == 'del') {
+                            if (await confirmDialog(context, 'Eliminare la spesa "${e.desc}" da ${eur(e.amount)}?')) {
+                              app.mutate(() => db.expenses.removeWhere((x) => x.id == e.id));
+                            }
+                          }
+                        },
+                        items: const [('edit', 'Modifica'), ('del', 'Elimina')],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: () => openSheet(context, ExpenseForm(presetWatchId: w.id)),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Aggiungi spesa'),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 // ---------------------------------------------------------------- ACQUISTI
@@ -60,6 +209,9 @@ class _AcquistiPageState extends State<AcquistiPage> {
       case 'exp':
         openSheet(context, ExpenseForm(presetWatchId: w.id));
         break;
+      case 'exps':
+        openSheet(context, WatchExpensesSheet(watchId: w.id));
+        break;
       case 'coll':
         app.mutate(() {
           w.status = stCollection;
@@ -68,11 +220,7 @@ class _AcquistiPageState extends State<AcquistiPage> {
         toast(context, 'Spostato in "Mia collezione".');
         break;
       case 'del':
-        if (await confirmDialog(context, 'Eliminare "${w.name}"?')) {
-          app.mutate(() => app.db.watches.removeWhere((x) => x.id == w.id));
-          await app.photos.remove(w.id);
-          app.refresh();
-        }
+        await _deleteWatch(context, w, 'Eliminare "${w.name}"?');
         break;
     }
   }
@@ -113,15 +261,16 @@ class _AcquistiPageState extends State<AcquistiPage> {
           ItemCard(
             leading: WatchThumb(watch: w, fallback: Avatar(w.buyerProfileId)),
             title: w.name,
-            subtitle: '${w.purchasePlatform} · ${fmtDateShort(w.purchaseDate)}${_expNote(w)}',
+            subtitle: '${w.purchasePlatform} · ${fmtDateShort(w.purchaseDate)}',
+            extra: _expChip(context, w),
             trailing: PriceColumn(eur(w.purchasePrice)),
             onTap: () => openSheet(context, SellForm(watch: w)),
             menu: moreMenu(
               context,
               onSelected: (v) => _onMenu(v, w),
-              items: const [
+              items: [
                 ('sell', 'Segna venduto'),
-                ('exp', 'Aggiungi spesa'),
+                ..._expMenuItems(w),
                 ('edit', 'Modifica'),
                 ('coll', 'Sposta in collezione'),
                 ('del', 'Elimina'),
@@ -147,6 +296,9 @@ class VenditePage extends StatelessWidget {
       case 'exp':
         openSheet(context, ExpenseForm(presetWatchId: w.id));
         break;
+      case 'exps':
+        openSheet(context, WatchExpensesSheet(watchId: w.id));
+        break;
       case 'undo':
         app.mutate(() {
           w.status = stStock;
@@ -158,11 +310,7 @@ class VenditePage extends StatelessWidget {
         toast(context, 'Vendita annullata: il pezzo è tornato negli acquisti.');
         break;
       case 'del':
-        if (await confirmDialog(context, 'Eliminare "${w.name}" e la sua vendita?')) {
-          app.mutate(() => app.db.watches.removeWhere((x) => x.id == w.id));
-          await app.photos.remove(w.id);
-          app.refresh();
-        }
+        await _deleteWatch(context, w, 'Eliminare "${w.name}" e la sua vendita?');
         break;
     }
   }
@@ -194,7 +342,8 @@ class VenditePage extends StatelessWidget {
             leading: WatchThumb(watch: w, fallback: Avatar(w.sellerProfileId)),
             title: w.name,
             subtitle:
-                '${w.salePlatform ?? 'Non specificato'} · ${fmtDateShort(w.saleDate)} · costo ${eur(w.purchasePrice)}${linkedExpenses(db, w.id) > 0 ? ' + ${eur(linkedExpenses(db, w.id))} spese' : ''}',
+                '${w.salePlatform ?? 'Non specificato'} · ${fmtDateShort(w.saleDate)} · costo ${eur(w.purchasePrice)}',
+            extra: _expChip(context, w),
             trailing: PriceColumn(
               eur(w.salePrice ?? 0),
               below: Pill(_profitText(db, w), positive: watchProfit(db, w) >= 0),
@@ -203,9 +352,9 @@ class VenditePage extends StatelessWidget {
             menu: moreMenu(
               context,
               onSelected: (v) => _onMenu(context, v, w),
-              items: const [
+              items: [
                 ('edit', 'Modifica vendita'),
-                ('exp', 'Aggiungi spesa'),
+                ..._expMenuItems(w),
                 ('undo', 'Annulla vendita'),
                 ('del', 'Elimina'),
               ],
@@ -234,12 +383,14 @@ class CollezionePage extends StatelessWidget {
         });
         toast(context, 'Il pezzo è tornato negli acquisti, pronto da vendere.');
         break;
+      case 'exp':
+        openSheet(context, ExpenseForm(presetWatchId: w.id));
+        break;
+      case 'exps':
+        openSheet(context, WatchExpensesSheet(watchId: w.id));
+        break;
       case 'del':
-        if (await confirmDialog(context, 'Eliminare "${w.name}" dalla collezione?')) {
-          app.mutate(() => app.db.watches.removeWhere((x) => x.id == w.id));
-          await app.photos.remove(w.id);
-          app.refresh();
-        }
+        await _deleteWatch(context, w, 'Eliminare "${w.name}" dalla collezione?');
         break;
     }
   }
@@ -342,6 +493,7 @@ class _YearGroupState extends State<_YearGroup> {
               title: w.name,
               subtitle:
                   'Costo ${eur(w.purchasePrice)} · dal ${fmtDateShort(w.collectionDate ?? w.purchaseDate)}${w.notes != null ? '\n${w.notes}' : ''}',
+              extra: _expChip(context, w),
               trailing: w.estimatedValue == null
                   ? null
                   : Column(
@@ -357,8 +509,9 @@ class _YearGroupState extends State<_YearGroup> {
               menu: moreMenu(
                 context,
                 onSelected: (s) => widget.onMenu(s, w),
-                items: const [
+                items: [
                   ('edit', 'Modifica'),
+                  ..._expMenuItems(w),
                   ('sale', 'Metti in vendita'),
                   ('del', 'Elimina'),
                 ],
@@ -376,55 +529,56 @@ class SpesePage extends StatelessWidget {
 
   /// Elenco delle spese collegate a un orologio (non compaiono tra le spese generali).
   void _linkedSheet(BuildContext context) {
-    final db = app.db;
-    final t = context.tk;
-    final byId = {for (final w in db.watches) w.id: w};
-    final list = db.expenses.where((e) => isLinkedExpense(e, byId)).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
     openSheet(
       context,
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SheetTitle('Spese collegate a un orologio'),
-          Text(
-            "Non sono spese generali: contano quando vendi l'orologio, nel suo guadagno.",
-            style: TextStyle(color: t.muted, fontSize: 13, height: 1.35),
-          ),
-          const SizedBox(height: 12),
-          for (final e in list)
-            Builder(builder: (ctx) {
-              final w = byId[e.watchId]!;
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                isThreeLine: true,
-                title: Text(e.desc),
-                subtitle: Text(
-                  '${w.name}\n${w.isSold ? 'Contata nella vendita del ${fmtDateShort(w.saleDate)}' : 'In attesa della vendita'}',
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  openSheet(context, ExpenseForm(edit: e));
-                },
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(eur(e.amount), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: kTabular)),
-                    IconButton(
-                      tooltip: 'Elimina',
-                      icon: Icon(Icons.delete_outline_rounded, color: t.muted),
-                      onPressed: () async {
-                        if (await confirmDialog(ctx, 'Eliminare la spesa "${e.desc}"?')) {
-                          app.mutate(() => db.expenses.removeWhere((x) => x.id == e.id));
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        }
-                      },
+      ListenableBuilder(
+        listenable: app,
+        builder: (ctx, _) {
+          final db = app.db;
+          final t = ctx.tk;
+          final byId = {for (final w in db.watches) w.id: w};
+          final list = db.expenses.where((e) => isLinkedExpense(e, byId)).toList()..sort((a, b) => b.date.compareTo(a.date));
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SheetTitle('Spese collegate a un orologio'),
+              Text(
+                "Non sono spese generali: contano nel guadagno quando vendi l'orologio. Toccane una per modificarla.",
+                style: TextStyle(color: t.muted, fontSize: 13, height: 1.35),
+              ),
+              const SizedBox(height: 12),
+              if (list.isEmpty) Text('Nessuna spesa collegata.', style: TextStyle(color: t.muted)),
+              for (final e in list)
+                Builder(builder: (_) {
+                  final w = byId[e.watchId]!;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    isThreeLine: true,
+                    title: Text(e.desc.isEmpty ? 'Spesa' : e.desc),
+                    subtitle: Text(
+                      '${w.name}\n${w.isSold ? 'Contata nella vendita del ${fmtDateShort(w.saleDate)}' : 'In attesa della vendita'}',
                     ),
-                  ],
-                ),
-              );
-            }),
-        ],
+                    onTap: () => openSheet(ctx, ExpenseForm(edit: e)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(eur(e.amount), style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: kTabular)),
+                        IconButton(
+                          tooltip: 'Elimina',
+                          icon: Icon(Icons.delete_outline_rounded, color: t.muted),
+                          onPressed: () async {
+                            if (await confirmDialog(ctx, 'Eliminare la spesa "${e.desc}"?')) {
+                              app.mutate(() => db.expenses.removeWhere((x) => x.id == e.id));
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
       ),
     );
   }

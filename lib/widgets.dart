@@ -412,6 +412,9 @@ class ItemCard extends StatelessWidget {
   final Widget? menu;
   final VoidCallback? onTap;
 
+  /// Riga facoltativa sotto il dettaglio (es. il tasto delle spese).
+  final Widget? extra;
+
   const ItemCard({
     super.key,
     required this.leading,
@@ -420,6 +423,7 @@ class ItemCard extends StatelessWidget {
     this.trailing,
     this.menu,
     this.onTap,
+    this.extra,
   });
 
   @override
@@ -459,6 +463,7 @@ class ItemCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12.5, color: t.muted, height: 1.3),
                       ),
+                      if (extra != null) extra!,
                     ],
                   ),
                 ),
