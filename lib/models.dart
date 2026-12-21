@@ -62,6 +62,9 @@ class Watch {
   double? salePrice;
   String? sellerProfileId;
   String? saleDate;
+
+  /// Vendita comprensiva delle spese collegate (scatola, cinturino...). Se false, ceduto solo l'oggetto.
+  bool saleIncludesExtras;
   // Mia collezione
   String? collectionDate;
   double? estimatedValue;
@@ -79,6 +82,7 @@ class Watch {
     this.salePrice,
     this.sellerProfileId,
     this.saleDate,
+    this.saleIncludesExtras = true,
     this.collectionDate,
     this.estimatedValue,
     this.notes,
@@ -96,6 +100,7 @@ class Watch {
         salePrice: _dn(j['salePrice']),
         sellerProfileId: _sn(j['sellerProfileId']),
         saleDate: _sn(j['saleDate']),
+        saleIncludesExtras: j['saleIncludesExtras'] != false,
         collectionDate: _sn(j['collectionDate']),
         estimatedValue: _dn(j['estimatedValue']),
         notes: _sn(j['notes']),
@@ -119,6 +124,7 @@ class Watch {
     put('salePrice', salePrice);
     put('sellerProfileId', sellerProfileId);
     put('saleDate', saleDate);
+    if (!saleIncludesExtras) m['saleIncludesExtras'] = false;
     put('collectionDate', collectionDate);
     put('estimatedValue', estimatedValue);
     put('notes', notes);

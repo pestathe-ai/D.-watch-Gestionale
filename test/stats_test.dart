@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:d_watch_gestionale/models.dart';
 import 'package:d_watch_gestionale/stats.dart';
@@ -93,6 +95,26 @@ void main() {
     expect(e.spese, 0);
     expect(e.guadagno, 96);
     expect(e.nettoCassa, 130);
+  });
+
+  test('vendita del solo oggetto: le spese collegate non pesano e diventano generali', () {
+    final db = sample();
+    final w3 = db.watches.firstWhere((w) => w.id == 'w3'); // venduto 2026-03-10, spesa e3 da 4 (data 2025-12-31)
+    expect(watchProfit(db, w3), 26); // 50 - 20 - 4
+    w3.saleIncludesExtras = false;
+    expect(watchProfit(db, w3), 30); // 50 - 20
+    expect(allExpensesOf(db, 'w3'), 4);
+    final s26 = computeYear(db, 2026);
+    expect(s26.speseLegate, 0);
+    expect(s26.guadagno, 100); // 70 (w2) + 30 (w3)
+    expect(s26.speseCassa, 17); // 10 + 7 (e3 è del 2025)
+    final s25 = computeYear(db, 2025);
+    expect(s25.speseGenerali, 9); // 5 + 4 (ora generale, nel suo anno)
+    expect(s25.speseCassa, 9);
+    // il backup mantiene la scelta
+    final back = Db.fromJson(jsonDecode(jsonEncode(db.toJson())) as Map<String, dynamic>);
+    expect(back.watches.firstWhere((w) => w.id == 'w3').saleIncludesExtras, false);
+    expect(back.watches.firstWhere((w) => w.id == 'w1').saleIncludesExtras, true);
   });
 
   test('cronologia: tutti i movimenti, solo lettura', () {

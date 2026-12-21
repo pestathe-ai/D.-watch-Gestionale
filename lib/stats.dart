@@ -18,8 +18,15 @@ Map<String, Watch> _byId(Db db) => {for (final w in db.watches) w.id: w};
 
 // ------------------------------------------------------------ spese collegate
 
-/// Una spesa è "collegata" quando punta a un orologio che esiste ancora.
-bool isLinkedExpense(Expense e, Map<String, Watch> byId) => e.watchId != null && byId.containsKey(e.watchId);
+/// Vendita del solo oggetto: le spese collegate non sono state cedute con il pezzo.
+bool soldWithoutExtras(Watch w) => w.isSold && !w.saleIncludesExtras;
+
+/// Una spesa è "collegata" quando punta a un orologio che esiste ancora e conta nel suo guadagno.
+/// Se il pezzo è stato venduto senza le spese, queste restano spese generali.
+bool isLinkedExpense(Expense e, Map<String, Watch> byId) {
+  final w = e.watchId == null ? null : byId[e.watchId];
+  return w != null && !soldWithoutExtras(w);
+}
 
 /// Data in cui una spesa comincia a contare, oppure null se non conta ancora.
 ///  - spesa generale: la sua data;
@@ -34,7 +41,16 @@ String? expenseCountDate(Expense e, Map<String, Watch> byId) {
 
 List<Expense> expensesOf(Db db, String watchId) => db.expenses.where((e) => e.watchId == watchId).toList();
 
-double linkedExpenses(Db db, String watchId) => expensesOf(db, watchId).fold<double>(0, (s, e) => s + e.amount);
+/// Spese di un pezzo che pesano sul suo guadagno (zero se è stato venduto senza le spese).
+double linkedExpenses(Db db, String watchId) {
+  for (final w in db.watches) {
+    if (w.id == watchId && soldWithoutExtras(w)) return 0;
+  }
+  return expensesOf(db, watchId).fold<double>(0, (s, e) => s + e.amount);
+}
+
+/// Tutte le spese registrate su un pezzo, comprese quelle non cedute con la vendita.
+double allExpensesOf(Db db, String watchId) => expensesOf(db, watchId).fold<double>(0, (s, e) => s + e.amount);
 
 /// Guadagno su un pezzo venduto: prezzo meno acquisto meno spese collegate.
 double watchProfit(Db db, Watch w) => (w.salePrice ?? 0) - w.purchasePrice - linkedExpenses(db, w.id);

@@ -50,7 +50,7 @@ Widget _expChip(BuildContext context, Watch w) {
           Icon(Icons.receipt_long_outlined, size: 16, color: t.red),
           const SizedBox(width: 5),
           Text(
-            '${list.length} ${list.length == 1 ? 'spesa' : 'spese'} · ${eur(sum)}',
+            '${list.length} ${list.length == 1 ? 'spesa' : 'spese'} · ${eur(sum)}${soldWithoutExtras(w) ? ' · non incluse' : ''}',
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: t.red, fontFeatures: kTabular),
           ),
           Icon(Icons.chevron_right_rounded, size: 18, color: t.red),
@@ -99,7 +99,7 @@ class WatchExpensesSheet extends StatelessWidget {
         if (idx < 0) return const SizedBox.shrink();
         final w = db.watches[idx];
         final list = expensesOf(db, w.id)..sort((a, b) => b.date.compareTo(a.date));
-        final sum = list.fold<double>(0, (s, e) => s + e.amount);
+        final sum = linkedExpenses(db, w.id); // quelle che pesano sul guadagno
         Widget row(String a, String b, {bool bold = false, Color? color}) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
@@ -112,7 +112,9 @@ class WatchExpensesSheet extends StatelessWidget {
                 ],
               ),
             );
-        final status = w.isSold
+        final status = soldWithoutExtras(w)
+            ? "Venduto solo l'oggetto: queste spese non pesano sul guadagno e restano spese generali. Per cambiarlo usa Modifica vendita."
+            : w.isSold
             ? 'Contate nel guadagno della vendita del ${fmtDate(w.saleDate)}.'
             : "Non sono spese generali: contano nel guadagno quando vendi l'orologio.";
         return Column(
@@ -120,7 +122,7 @@ class WatchExpensesSheet extends StatelessWidget {
           children: [
             SheetTitle(w.name),
             row('Costo di acquisto', eur(w.purchasePrice)),
-            row('Spese collegate', list.isEmpty ? eur(0) : '+${eur(sum)}'),
+            row(soldWithoutExtras(w) ? 'Spese cedute con la vendita' : 'Spese collegate', sum == 0 ? eur(0) : '+${eur(sum)}'),
             Divider(height: 1, color: t.border),
             row('Costo totale', eur(w.purchasePrice + sum), bold: true),
             if (w.isSold) ...[
@@ -307,6 +309,7 @@ class VenditePage extends StatelessWidget {
           w.salePlatform = null;
           w.sellerProfileId = null;
           w.saleDate = null;
+          w.saleIncludesExtras = true;
         });
         toast(context, 'Vendita annullata: il pezzo è tornato negli acquisti.');
         break;
@@ -1234,6 +1237,7 @@ class CronologiaPage extends StatefulWidget {
 
 class _CronologiaPageState extends State<CronologiaPage> {
   MoveKind? _kind; // null = tutti
+  String _q = '';
 
   static const _labels = {
     MoveKind.acquisto: 'Acquisti',
@@ -1253,8 +1257,15 @@ class _CronologiaPageState extends State<CronologiaPage> {
       listenable: app,
       builder: (context, _) {
         final t = context.tk;
-        final all = buildMovements(app.db, app.year);
-        final list = all.where((m) => _kind == null || m.kind == _kind).toList();
+        final q = _q.trim().toLowerCase();
+        // Con una ricerca in corso si cerca in tutti gli anni.
+        final all = buildMovements(app.db, q.isEmpty ? app.year : null);
+        final list = all.where((m) {
+          if (_kind != null && m.kind != _kind) return false;
+          if (q.isEmpty) return true;
+          final hay = '${m.title} ${m.detail} ${fmtDate(m.date)} ${eur(m.amount.abs())}'.toLowerCase();
+          return q.split(RegExp(r'\s+')).every(hay.contains);
+        }).toList();
         // Righe: intestazione di giornata + movimenti.
         final rows = <Object>[];
         String? last;
@@ -1266,9 +1277,38 @@ class _CronologiaPageState extends State<CronologiaPage> {
           rows.add(m);
         }
         return Scaffold(
-          appBar: AppBar(title: Text('Cronologia · ${yearLabel()}')),
+          appBar: AppBar(title: Text(q.isEmpty ? 'Cronologia · ${yearLabel()}' : 'Cronologia')),
           body: Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+                child: TextField(
+                  onChanged: (v) => setState(() => _q = v),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    prefixIcon: Icon(Icons.search_rounded, color: t.muted),
+                    hintText: 'Cerca nome, piattaforma, profilo, importo',
+                    suffixIcon: _q.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Cancella ricerca',
+                            icon: Icon(Icons.close_rounded, color: t.muted),
+                            onPressed: () => setState(() => _q = ''),
+                          ),
+                  ),
+                ),
+              ),
+              if (q.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${list.length} ${list.length == 1 ? 'risultato' : 'risultati'} in tutti gli anni',
+                      style: TextStyle(fontSize: 12.5, color: t.muted),
+                    ),
+                  ),
+                ),
               SizedBox(
                 height: 52,
                 child: ListView(
@@ -1297,7 +1337,7 @@ class _CronologiaPageState extends State<CronologiaPage> {
               ),
               Expanded(
                 child: rows.isEmpty
-                    ? const EmptyState(Icons.history_rounded, 'Nessun movimento in questo periodo.')
+                    ? EmptyState(Icons.history_rounded, q.isEmpty ? 'Nessun movimento in questo periodo.' : 'Nessun risultato per "${_q.trim()}".')
                     : ListView.builder(
                         padding: const EdgeInsets.only(bottom: 32),
                         itemCount: rows.length,

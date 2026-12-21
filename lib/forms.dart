@@ -218,11 +218,13 @@ class _SellFormState extends State<SellForm> {
   late String _date;
   late String _platform;
   String? _seller;
+  late bool _withExtras;
 
   @override
   void initState() {
     super.initState();
     final w = widget.watch;
+    _withExtras = w.saleIncludesExtras;
     _price = TextEditingController(text: w.salePrice == null ? '' : '${w.salePrice}');
     _date = w.saleDate ?? todayIso();
     _platform = w.salePlatform ?? 'Vinted';
@@ -248,6 +250,7 @@ class _SellFormState extends State<SellForm> {
       w.salePlatform = _platform;
       w.sellerProfileId = _seller;
       w.saleDate = _date;
+      w.saleIncludesExtras = expensesOf(app.db, w.id).isEmpty ? true : _withExtras;
     });
     Navigator.pop(context);
   }
@@ -255,6 +258,7 @@ class _SellFormState extends State<SellForm> {
   @override
   Widget build(BuildContext context) {
     final w = widget.watch;
+    final extras = allExpensesOf(app.db, w.id);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -263,10 +267,32 @@ class _SellFormState extends State<SellForm> {
           padding: const EdgeInsets.only(bottom: 14),
           child: Text(
             '${w.name}\nAcquistato a ${eur(w.purchasePrice)}'
-            '${linkedExpenses(app.db, w.id) > 0 ? ' + ${eur(linkedExpenses(app.db, w.id))} di spese collegate' : ''}',
+            '${extras > 0 ? ' + ${eur(extras)} di spese collegate' : ''}',
           ),
         ),
         textInput(_price, 'Prezzo di vendita (€)', number: true),
+        if (extras > 0) ...[
+          Text('Cosa comprende la vendita?', style: TextStyle(fontWeight: FontWeight.w700, color: context.tk.ink)),
+          const SizedBox(height: 8),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: true, label: Text('Tutto')),
+              ButtonSegment(value: false, label: Text('Solo l\'oggetto')),
+            ],
+            selected: {_withExtras},
+            onSelectionChanged: (v) => setState(() => _withExtras = v.first),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 8, 2, 16),
+            child: Text(
+              _withExtras
+                  ? 'Le spese collegate (${eur(extras)}) vengono tolte dal guadagno di questa vendita.'
+                  : 'Le spese collegate (${eur(extras)}) non pesano su questa vendita: restano come spese generali, con la loro data.',
+              style: TextStyle(fontSize: 12.5, color: context.tk.muted, height: 1.35),
+            ),
+          ),
+        ],
         PlatformDropdown(label: 'Venduto su', value: _platform, onChanged: (v) => setState(() => _platform = v)),
         ProfileDropdown(label: 'Venduto dal profilo', value: _seller, onChanged: (v) => setState(() => _seller = v)),
         DateField(label: 'Data di vendita', value: _date, onChanged: (v) => setState(() => _date = v)),
