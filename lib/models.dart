@@ -269,17 +269,22 @@ class Db {
   final List<Order> orders;
   final List<Recovery> recoveries;
 
+  /// Coppie di voci che l'utente ha segnato "sono diverse" (chiavi `idA|idB`).
+  final List<String> notDuplicates;
+
   Db({
     List<Watch>? watches,
     List<Profile>? profiles,
     List<Expense>? expenses,
     List<Order>? orders,
     List<Recovery>? recoveries,
+    List<String>? notDuplicates,
   })  : watches = watches ?? [],
         profiles = profiles ?? [],
         expenses = expenses ?? [],
         orders = orders ?? [],
-        recoveries = recoveries ?? [];
+        recoveries = recoveries ?? [],
+        notDuplicates = notDuplicates ?? [];
 
   factory Db.fromJson(Map<String, dynamic> j) {
     List<T> list<T>(String k, T Function(Map<String, dynamic>) f) {
@@ -294,6 +299,7 @@ class Db {
       expenses: list('expenses', Expense.fromJson),
       orders: list('orders', Order.fromJson),
       recoveries: list('recoveries', Recovery.fromJson),
+      notDuplicates: j['notDuplicates'] is List ? [for (final x in j['notDuplicates'] as List) x.toString()] : null,
     );
   }
 
@@ -303,6 +309,7 @@ class Db {
         'expenses': expenses.map((e) => e.toJson()).toList(),
         'orders': orders.map((e) => e.toJson()).toList(),
         'recoveries': recoveries.map((e) => e.toJson()).toList(),
+        'notDuplicates': notDuplicates,
       };
 
   String profileName(String? id) {
@@ -333,6 +340,9 @@ class Db {
     r.expenses = add<Expense>(expenses, other.expenses, (e) => e.id);
     r.orders = add<Order>(orders, other.orders, (e) => e.id);
     r.recoveries = add<Recovery>(recoveries, other.recoveries, (e) => e.id);
+    for (final k in other.notDuplicates) {
+      if (!notDuplicates.contains(k)) notDuplicates.add(k);
+    }
     return r;
   }
 }

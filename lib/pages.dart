@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'forms.dart';
+import 'duplicates.dart';
 import 'format.dart';
 import 'models.dart';
 import 'photos.dart';
@@ -1217,6 +1218,106 @@ class OrdiniPage extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 96),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+// ---------------------------------------------------------------- DUPLICATI
+
+/// Coppie di voci che sembrano la stessa: si elimina una, oppure si segna "sono diverse".
+class DuplicatiPage extends StatelessWidget {
+  const DuplicatiPage({super.key});
+
+  Widget _side(BuildContext context, String text, VoidCallback onDelete) {
+    final t = context.tk;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: const TextStyle(height: 1.3))),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: t.red, minimumSize: const Size(0, 44)),
+            onPressed: onDelete,
+            child: const Text('Elimina'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context, String kind, List<Widget> sides, String idA, String idB) {
+    final t = context.tk;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Possibile doppione · $kind', style: TextStyle(fontWeight: FontWeight.w700, color: t.ink)),
+          const SizedBox(height: 6),
+          ...sides,
+          const SizedBox(height: 4),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+            onPressed: () => app.mutate(() => app.db.notDuplicates.add(pairKey(idA, idB))),
+            child: const Text('Sono diversi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: app,
+      builder: (context, _) {
+        final db = app.db;
+        final t = context.tk;
+        final ws = duplicateWatches(db);
+        final es = duplicateExpenses(db);
+        return Scaffold(
+          appBar: AppBar(title: const Text('Controlla duplicati')),
+          body: ws.isEmpty && es.isEmpty
+              ? const EmptyState(Icons.check_circle_outline_rounded, 'Nessun doppione trovato.')
+              : ListView(
+                  padding: const EdgeInsets.only(top: 4, bottom: 32),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                      child: Text(
+                        'Sono solo sospetti: due pezzi uguali possono essere veri. Elimina quello di troppo, oppure tocca "Sono diversi" e non te lo riproporrò.',
+                        style: TextStyle(color: t.muted, fontSize: 13, height: 1.35),
+                      ),
+                    ),
+                    for (final p in ws)
+                      _card(
+                        context,
+                        'Acquisto/vendita',
+                        [
+                          _side(context, describeWatch(p.$1), () => _deleteWatch(context, p.$1, 'Eliminare "${p.$1.name}"?')),
+                          _side(context, describeWatch(p.$2), () => _deleteWatch(context, p.$2, 'Eliminare "${p.$2.name}"?')),
+                        ],
+                        p.$1.id,
+                        p.$2.id,
+                      ),
+                    for (final p in es)
+                      _card(
+                        context,
+                        'Spesa',
+                        [
+                          for (final e in [p.$1, p.$2])
+                            _side(context, describeExpense(e), () async {
+                              if (await confirmDialog(context, 'Eliminare la spesa "${e.desc}" da ${eur(e.amount)}?')) {
+                                app.mutate(() => db.expenses.removeWhere((x) => x.id == e.id));
+                              }
+                            }),
+                        ],
+                        p.$1.id,
+                        p.$2.id,
+                      ),
                   ],
                 ),
         );

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'duplicates.dart';
 import 'format.dart';
 import 'models.dart';
 import 'stats.dart';
@@ -57,7 +58,7 @@ class _WatchFormState extends State<WatchForm> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     final name = _name.text.trim();
     final price = parseNum(_price.text);
     if (name.isEmpty) {
@@ -67,6 +68,21 @@ class _WatchFormState extends State<WatchForm> {
     if (price == null || price < 0) {
       toast(context, 'Inserisci un prezzo valido (anche 0).');
       return;
+    }
+    if (widget.edit == null) {
+      final similar = similarWatches(
+        app.db,
+        Watch(id: '__nuovo', name: name, purchasePlatform: _platform, purchasePrice: price, purchaseDate: _date),
+      );
+      if (similar.isNotEmpty &&
+          !await confirmDialog(
+            context,
+            'Sembra già presente:\n${similar.take(3).map((w) => '• ${describeWatch(w)}').join('\n')}\n\nSalvarlo comunque?',
+            ok: 'Salva comunque',
+          )) {
+        return;
+      }
+      if (!mounted) return;
     }
     final est = parseNum(_estimated.text);
     final notes = _notes.text.trim();
@@ -327,7 +343,7 @@ class _QuickSaleFormState extends State<QuickSaleForm> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     final name = _name.text.trim();
     final price = parseNum(_price.text);
     final cost = parseNum(_cost.text) ?? 0;
@@ -339,6 +355,27 @@ class _QuickSaleFormState extends State<QuickSaleForm> {
       toast(context, 'Inserisci il prezzo di vendita.');
       return;
     }
+    final similar = similarWatches(
+      app.db,
+      Watch(
+        id: '__nuovo',
+        name: name,
+        purchasePrice: cost,
+        purchaseDate: _date,
+        status: stSold,
+        salePrice: price,
+        saleDate: _date,
+      ),
+    ).where((w) => w.isSold).toList();
+    if (similar.isNotEmpty &&
+        !await confirmDialog(
+          context,
+          'Sembra già presente:\n${similar.take(3).map((w) => '• ${describeWatch(w)}').join('\n')}\n\nSalvarla comunque?',
+          ok: 'Salva comunque',
+        )) {
+      return;
+    }
+    if (!mounted) return;
     app.mutate(() {
       app.db.watches.add(Watch(
         id: newId(),
@@ -435,7 +472,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
     if (r != null) setState(() => _watchId = r.isEmpty ? null : r);
   }
 
-  void _save() {
+  Future<void> _save() async {
     final desc = _desc.text.trim();
     final amount = parseNum(_amount.text);
     if (desc.isEmpty) {
@@ -445,6 +482,21 @@ class _ExpenseFormState extends State<ExpenseForm> {
     if (amount == null || amount < 0) {
       toast(context, 'Inserisci un importo valido.');
       return;
+    }
+    if (widget.edit == null) {
+      final similar = similarExpenses(
+        app.db,
+        Expense(id: '__nuova', desc: desc, amount: amount, watchId: _watchId, profileId: _profile, date: _date),
+      );
+      if (similar.isNotEmpty &&
+          !await confirmDialog(
+            context,
+            'Sembra già presente:\n${similar.take(3).map((e) => '• ${describeExpense(e)}').join('\n')}\n\nSalvarla comunque?',
+            ok: 'Salva comunque',
+          )) {
+        return;
+      }
+      if (!mounted) return;
     }
     app.mutate(() {
       final e = widget.edit;
